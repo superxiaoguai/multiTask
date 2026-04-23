@@ -1,0 +1,383 @@
+//
+//  ContentView.swift
+//  multiTask
+//
+//  Created by wangyong on 2026/4/23.
+//
+
+import SwiftUI
+
+struct ContentView: View {
+    @EnvironmentObject private var controller: TopDropController
+    @EnvironmentObject private var store: TaskBoardStore
+    @State private var isAddingColumn = false
+    @State private var newColumnTitle = ""
+
+    var body: some View {
+        ZStack(alignment: .topTrailing) {
+            Color.clear
+
+            if controller.isExpanded {
+                boardPanel
+                    .frame(width: controller.panelWidth, height: controller.expandedHeight, alignment: .topTrailing)
+            }
+        }
+        .background(WindowAccessor { window in
+            controller.attach(window: window)
+        })
+    }
+
+    private var boardPanel: some View {
+        GeometryReader { proxy in
+            let spacing: CGFloat = 14
+            let horizontalPadding: CGFloat = 32
+            let columnsAvailableWidth = proxy.size.width - horizontalPadding
+            let laneWidth = laneWidth(for: columnsAvailableWidth, spacing: spacing)
+
+            ZStack(alignment: .topTrailing) {
+                HStack(alignment: .top, spacing: spacing) {
+                    ForEach(store.columns) { column in
+                        TaskLaneCard(
+                            column: column,
+                            tint: laneTint(for: column.id),
+                            canDeleteColumn: store.canDeleteColumn,
+                            onToggle: { taskID in
+                                store.toggleTask(columnID: column.id, taskID: taskID)
+                            },
+                            onDeleteTask: { taskID in
+                                store.deleteTask(columnID: column.id, taskID: taskID)
+                            },
+                            onAddTask: { title in
+                                store.addTask(title: title, to: column.id)
+                            },
+                            onDeleteColumn: {
+                                store.deleteColumn(columnID: column.id)
+                            }
+                        )
+                        .frame(width: laneWidth, height: proxy.size.height - 32)
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+
+                addColumnControl
+                    .padding(.top, 10)
+                    .padding(.trailing, 10)
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+        }
+        .background(
+            LinearGradient(
+                colors: [
+                    Color(red: 0.08, green: 0.1, blue: 0.16).opacity(0.97),
+                    Color(red: 0.05, green: 0.07, blue: 0.11).opacity(0.95)
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            ),
+            in: RoundedRectangle(cornerRadius: 28, style: .continuous)
+        )
+        .overlay {
+            RoundedRectangle(cornerRadius: 28, style: .continuous)
+                .stroke(.white.opacity(0.1), lineWidth: 1)
+        }
+        .shadow(color: .black.opacity(0.34), radius: 28, y: 18)
+    }
+
+    private var addColumnControl: some View {
+        Group {
+            if isAddingColumn {
+                VStack(alignment: .trailing, spacing: 8) {
+                    TextField("列标题", text: $newColumnTitle)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 12, weight: .medium, design: .rounded))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 9)
+                        .background(.black.opacity(0.2), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .stroke(.white.opacity(0.1), lineWidth: 1)
+                        }
+                        .onSubmit(confirmAddColumn)
+                        .frame(width: 136)
+
+                    HStack(spacing: 6) {
+                        Button("添加") {
+                            confirmAddColumn()
+                        }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 11, weight: .bold, design: .rounded))
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 9)
+                        .background(Color(red: 0.36, green: 0.66, blue: 1.0).opacity(0.3), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+
+                        Button("取消") {
+                            cancelAddColumn()
+                        }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 11, weight: .bold, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.76))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 9)
+                        .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    }
+                }
+                .padding(10)
+                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .stroke(.white.opacity(0.08), lineWidth: 1)
+                }
+                .shadow(color: .black.opacity(0.2), radius: 14, y: 8)
+            } else {
+                Button {
+                    isAddingColumn = true
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "plus")
+                            .font(.system(size: 10, weight: .black))
+                        Text("新增列")
+                            .font(.system(size: 10, weight: .bold, design: .rounded))
+                    }
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 11)
+                    .padding(.vertical, 8)
+                    .background(
+                        store.canAddColumn
+                            ? Color(red: 0.36, green: 0.66, blue: 1.0).opacity(0.24)
+                            : .white.opacity(0.06),
+                        in: Capsule(style: .continuous)
+                    )
+                    .overlay {
+                        Capsule(style: .continuous)
+                            .stroke(
+                                store.canAddColumn ? Color(red: 0.36, green: 0.66, blue: 1.0).opacity(0.3) : .white.opacity(0.08),
+                                lineWidth: 1
+                            )
+                    }
+                }
+                .buttonStyle(.plain)
+                .disabled(!store.canAddColumn)
+                .opacity(store.canAddColumn ? 1 : 0.55)
+            }
+        }
+    }
+
+    private func laneTint(for id: UUID) -> Color {
+        let palette: [Color] = [
+            Color(red: 0.97, green: 0.65, blue: 0.36),
+            Color(red: 0.28, green: 0.82, blue: 0.69),
+            Color(red: 0.36, green: 0.66, blue: 1.0)
+        ]
+
+        let index = store.columns.firstIndex(where: { $0.id == id }) ?? 0
+        return palette[index % palette.count]
+    }
+
+    private func laneWidth(for totalWidth: CGFloat, spacing: CGFloat) -> CGFloat {
+        let count = max(store.columns.count, 1)
+        let availableWidth = totalWidth - (CGFloat(count - 1) * spacing)
+        return max(availableWidth / CGFloat(count), 0)
+    }
+
+    private func confirmAddColumn() {
+        if store.addColumn(title: newColumnTitle) {
+            newColumnTitle = ""
+            isAddingColumn = false
+        }
+    }
+
+    private func cancelAddColumn() {
+        newColumnTitle = ""
+        isAddingColumn = false
+    }
+}
+
+private struct TaskLaneCard: View {
+    let column: TaskColumn
+    let tint: Color
+    let canDeleteColumn: Bool
+    let onToggle: (TaskItem.ID) -> Void
+    let onDeleteTask: (TaskItem.ID) -> Void
+    let onAddTask: (String) -> Void
+    let onDeleteColumn: () -> Void
+
+    @State private var draftTitle = ""
+    @FocusState private var isInputFocused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .center) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(column.title)
+                        .font(.system(size: 22, weight: .bold, design: .rounded))
+                        .foregroundStyle(.white)
+
+                    Text(column.subtitle)
+                        .font(.system(size: 13, weight: .medium, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.6))
+                }
+
+                Spacer(minLength: 12)
+
+                HStack(spacing: 8) {
+                    Text("\(column.tasks.count)")
+                        .font(.system(size: 14, weight: .bold, design: .rounded))
+                        .foregroundStyle(.white)
+                        .frame(width: 34, height: 34)
+                        .background(tint.opacity(0.22), in: Circle())
+                        .overlay {
+                            Circle()
+                                .stroke(tint.opacity(0.4), lineWidth: 1)
+                        }
+
+                    Button(action: onDeleteColumn) {
+                        Image(systemName: "trash")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(.white.opacity(0.82))
+                            .frame(width: 30, height: 30)
+                            .background(Color(red: 0.86, green: 0.27, blue: 0.31).opacity(0.22), in: Circle())
+                            .overlay {
+                                Circle()
+                                    .stroke(Color(red: 0.86, green: 0.27, blue: 0.31).opacity(0.34), lineWidth: 1)
+                            }
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!canDeleteColumn)
+                    .opacity(canDeleteColumn ? 1 : 0.35)
+                    .help(canDeleteColumn ? "删除整列" : "至少保留一列")
+                }
+            }
+
+            ScrollViewReader { scrollProxy in
+                ScrollView(.vertical, showsIndicators: false) {
+                    VStack(spacing: 10) {
+                        ForEach(column.tasks) { task in
+                            TaskRow(
+                                task: task,
+                                tint: tint,
+                                onToggle: { onToggle(task.id) },
+                                onDelete: { onDeleteTask(task.id) }
+                            )
+                            .id(task.id)
+                        }
+                    }
+                }
+                .onChange(of: column.tasks.count) { oldCount, newCount in
+                    guard newCount > oldCount, let latestID = column.tasks.last?.id else { return }
+                    withAnimation(.easeOut(duration: 0.22)) {
+                        scrollProxy.scrollTo(latestID, anchor: .bottom)
+                    }
+                }
+            }
+            .frame(maxHeight: .infinity)
+
+            VStack(spacing: 10) {
+                TextField("", text: $draftTitle)
+                .textFieldStyle(.plain)
+                .font(.system(size: 14, weight: .medium, design: .rounded))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 12)
+                .background(.black.opacity(0.18), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .overlay(alignment: .leading) {
+                    if draftTitle.isEmpty {
+                        Text("快速添加一个任务")
+                            .font(.system(size: 14, weight: .medium, design: .rounded))
+                            .foregroundStyle(.white.opacity(0.42))
+                            .padding(.horizontal, 14)
+                            .allowsHitTesting(false)
+                    }
+                }
+                .overlay {
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .stroke(isInputFocused ? tint.opacity(0.62) : .white.opacity(0.08), lineWidth: 1)
+                }
+                .focused($isInputFocused)
+                .onSubmit(addDraftTask)
+            }
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(
+            LinearGradient(
+                colors: [
+                    tint.opacity(0.14),
+                    .white.opacity(0.04)
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            ),
+            in: RoundedRectangle(cornerRadius: 24, style: .continuous)
+        )
+        .overlay {
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .stroke(.white.opacity(0.08), lineWidth: 1)
+        }
+    }
+
+    private func addDraftTask() {
+        let trimmedTitle = draftTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedTitle.isEmpty else { return }
+        onAddTask(trimmedTitle)
+        draftTitle = ""
+    }
+}
+
+private struct TaskRow: View {
+    let task: TaskItem
+    let tint: Color
+    let onToggle: () -> Void
+    let onDelete: () -> Void
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Button(action: onToggle) {
+                Image(systemName: task.isDone ? "checkmark.square.fill" : "square")
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(task.isDone ? tint : .white.opacity(0.7))
+            }
+            .buttonStyle(.plain)
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text(task.title)
+                    .font(.system(size: 15, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.white)
+                    .strikethrough(task.isDone, color: .white.opacity(0.5))
+
+                Text(task.note)
+                    .font(.system(size: 12, weight: .medium, design: .rounded))
+                    .foregroundStyle(.white.opacity(0.56))
+                    .lineLimit(2)
+            }
+
+            Spacer(minLength: 0)
+
+            Button(action: onDelete) {
+                Image(systemName: "xmark")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(.white.opacity(0.7))
+                    .frame(width: 24, height: 24)
+                    .background(.white.opacity(0.04), in: Circle())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(task.isDone ? tint.opacity(0.12) : .black.opacity(0.2), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .stroke(task.isDone ? tint.opacity(0.3) : .white.opacity(0.06), lineWidth: 1)
+        }
+    }
+}
+
+struct ContentView_Previews: PreviewProvider {
+    static var previews: some View {
+        ContentView()
+            .environmentObject(TopDropController())
+            .environmentObject(TaskBoardStore())
+    }
+}
