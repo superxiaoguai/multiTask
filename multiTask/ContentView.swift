@@ -31,7 +31,8 @@ struct ContentView: View {
         GeometryReader { proxy in
             let spacing: CGFloat = 14
             let horizontalPadding: CGFloat = 32
-            let columnsAvailableWidth = proxy.size.width - horizontalPadding
+            let addColumnReservedWidth: CGFloat = isAddingColumn ? 164 : 54
+            let columnsAvailableWidth = proxy.size.width - horizontalPadding - addColumnReservedWidth
             let laneWidth = laneWidth(for: columnsAvailableWidth, spacing: spacing)
 
             ZStack(alignment: .topTrailing) {
@@ -50,6 +51,9 @@ struct ContentView: View {
                             onAddTask: { title in
                                 store.addTask(title: title, to: column.id)
                             },
+                            onRenameColumn: { title in
+                                store.renameColumn(columnID: column.id, title: title)
+                            },
                             onDeleteColumn: {
                                 store.deleteColumn(columnID: column.id)
                             }
@@ -58,8 +62,9 @@ struct ContentView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .padding(.trailing, addColumnReservedWidth)
 
-                addColumnControl
+                controlColumn
                     .padding(.top, 10)
                     .padding(.trailing, 10)
             }
@@ -84,85 +89,88 @@ struct ContentView: View {
         .shadow(color: .black.opacity(0.34), radius: 28, y: 18)
     }
 
-    private var addColumnControl: some View {
-        Group {
+    private var controlColumn: some View {
+        VStack(alignment: .trailing, spacing: 8) {
             if isAddingColumn {
-                VStack(alignment: .trailing, spacing: 8) {
-                    TextField("列标题", text: $newColumnTitle)
-                        .textFieldStyle(.plain)
-                        .font(.system(size: 12, weight: .medium, design: .rounded))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 9)
-                        .background(.black.opacity(0.2), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .stroke(.white.opacity(0.1), lineWidth: 1)
-                        }
-                        .onSubmit(confirmAddColumn)
-                        .frame(width: 136)
+                addColumnPopover
+            }
 
-                    HStack(spacing: 6) {
-                        Button("添加") {
-                            confirmAddColumn()
-                        }
-                        .buttonStyle(.plain)
-                        .font(.system(size: 11, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 9)
-                        .background(Color(red: 0.36, green: 0.66, blue: 1.0).opacity(0.3), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            addColumnButton
+        }
+    }
 
-                        Button("取消") {
-                            cancelAddColumn()
-                        }
-                        .buttonStyle(.plain)
-                        .font(.system(size: 11, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.76))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 9)
-                        .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    }
-                }
-                .padding(10)
-                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+    private var addColumnPopover: some View {
+        VStack(alignment: .trailing, spacing: 8) {
+            TextField("列标题", text: $newColumnTitle)
+                .textFieldStyle(.plain)
+                .font(.system(size: 12, weight: .medium, design: .rounded))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 9)
+                .background(.black.opacity(0.2), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .overlay {
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .stroke(.white.opacity(0.08), lineWidth: 1)
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .stroke(.white.opacity(0.1), lineWidth: 1)
                 }
-                .shadow(color: .black.opacity(0.2), radius: 14, y: 8)
-            } else {
-                Button {
-                    isAddingColumn = true
-                } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: "plus")
-                            .font(.system(size: 10, weight: .black))
-                        Text("新增列")
-                            .font(.system(size: 10, weight: .bold, design: .rounded))
-                    }
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 11)
-                    .padding(.vertical, 8)
-                    .background(
-                        store.canAddColumn
-                            ? Color(red: 0.36, green: 0.66, blue: 1.0).opacity(0.24)
-                            : .white.opacity(0.06),
-                        in: Capsule(style: .continuous)
-                    )
-                    .overlay {
-                        Capsule(style: .continuous)
-                            .stroke(
-                                store.canAddColumn ? Color(red: 0.36, green: 0.66, blue: 1.0).opacity(0.3) : .white.opacity(0.08),
-                                lineWidth: 1
-                            )
-                    }
+                .onSubmit(confirmAddColumn)
+                .frame(width: 136)
+
+            HStack(spacing: 6) {
+                Button("添加") {
+                    confirmAddColumn()
                 }
                 .buttonStyle(.plain)
-                .disabled(!store.canAddColumn)
-                .opacity(store.canAddColumn ? 1 : 0.55)
+                .font(.system(size: 11, weight: .bold, design: .rounded))
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 9)
+                .background(Color(red: 0.36, green: 0.66, blue: 1.0).opacity(0.82), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+
+                Button("取消") {
+                    cancelAddColumn()
+                }
+                .buttonStyle(.plain)
+                .font(.system(size: 11, weight: .bold, design: .rounded))
+                .foregroundStyle(.white.opacity(0.76))
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 9)
+                .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
         }
+        .padding(10)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .stroke(.white.opacity(0.08), lineWidth: 1)
+        }
+        .shadow(color: .black.opacity(0.2), radius: 14, y: 8)
+    }
+
+    private var addColumnButton: some View {
+        Button {
+            isAddingColumn.toggle()
+        } label: {
+            Image(systemName: isAddingColumn ? "xmark" : "plus")
+                .font(.system(size: 14, weight: .black))
+                .foregroundStyle(.white)
+                .frame(width: 40, height: 40)
+                .background(
+                    store.canAddColumn
+                        ? Color(red: 0.36, green: 0.66, blue: 1.0).opacity(0.24)
+                        : .white.opacity(0.06),
+                    in: Circle()
+                )
+                .overlay {
+                    Circle()
+                        .stroke(
+                            store.canAddColumn ? Color(red: 0.36, green: 0.66, blue: 1.0).opacity(0.3) : .white.opacity(0.08),
+                            lineWidth: 1
+                        )
+                }
+        }
+        .buttonStyle(.plain)
+        .disabled(!store.canAddColumn && !isAddingColumn)
+        .opacity((store.canAddColumn || isAddingColumn) ? 1 : 0.55)
     }
 
     private func laneTint(for id: UUID) -> Color {
@@ -202,22 +210,52 @@ private struct TaskLaneCard: View {
     let onToggle: (TaskItem.ID) -> Void
     let onDeleteTask: (TaskItem.ID) -> Void
     let onAddTask: (String) -> Void
+    let onRenameColumn: (String) -> Void
     let onDeleteColumn: () -> Void
 
     @State private var draftTitle = ""
+    @State private var draftColumnTitle = ""
+    @State private var isRenamingTitle = false
     @FocusState private var isInputFocused: Bool
+    @FocusState private var isTitleFocused: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .center) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(column.title)
-                        .font(.system(size: 22, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white)
-
-                    Text(column.subtitle)
-                        .font(.system(size: 13, weight: .medium, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.6))
+                    if isRenamingTitle {
+                        TextField("", text: $draftColumnTitle)
+                            .textFieldStyle(.plain)
+                            .font(.system(size: 18, weight: .bold, design: .rounded))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 8)
+                            .frame(minWidth: 160, alignment: .leading)
+                            .background(.black.opacity(0.2), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                    .stroke(tint.opacity(0.75), lineWidth: 1.4)
+                            }
+                            .shadow(color: tint.opacity(0.18), radius: 10, y: 4)
+                            .focused($isTitleFocused)
+                            .onSubmit(commitColumnRename)
+                            .onAppear {
+                                if draftColumnTitle.isEmpty {
+                                    draftColumnTitle = column.title
+                                }
+                                isTitleFocused = true
+                            }
+                    } else {
+                        Text(column.title)
+                            .font(.system(size: 18, weight: .bold, design: .rounded))
+                            .foregroundStyle(.white)
+                            .contentShape(Rectangle())
+                            .help("点击重命名")
+                            .onTapGesture {
+                                draftColumnTitle = column.title
+                                isRenamingTitle = true
+                            }
+                    }
                 }
 
                 Spacer(minLength: 12)
@@ -276,30 +314,30 @@ private struct TaskLaneCard: View {
 
             VStack(spacing: 10) {
                 TextField("", text: $draftTitle)
-                .textFieldStyle(.plain)
-                .font(.system(size: 14, weight: .medium, design: .rounded))
-                .foregroundStyle(.white)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 12)
-                .background(.black.opacity(0.18), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .overlay(alignment: .leading) {
-                    if draftTitle.isEmpty {
-                        Text("快速添加一个任务")
-                            .font(.system(size: 14, weight: .medium, design: .rounded))
-                            .foregroundStyle(.white.opacity(0.42))
-                            .padding(.horizontal, 14)
-                            .allowsHitTesting(false)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 14, weight: .medium, design: .rounded))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 12)
+                    .background(.black.opacity(0.18), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .overlay(alignment: .leading) {
+                        if draftTitle.isEmpty {
+                            Text("快速添加一个任务")
+                                .font(.system(size: 14, weight: .medium, design: .rounded))
+                                .foregroundStyle(.white.opacity(0.42))
+                                .padding(.horizontal, 14)
+                                .allowsHitTesting(false)
+                        }
                     }
-                }
-                .overlay {
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .stroke(isInputFocused ? tint.opacity(0.62) : .white.opacity(0.08), lineWidth: 1)
-                }
-                .focused($isInputFocused)
-                .onSubmit(addDraftTask)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .stroke(isInputFocused ? tint.opacity(0.62) : .white.opacity(0.08), lineWidth: 1)
+                    }
+                    .focused($isInputFocused)
+                    .onSubmit(addDraftTask)
             }
         }
-        .padding(18)
+        .padding(16)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(
             LinearGradient(
@@ -316,6 +354,11 @@ private struct TaskLaneCard: View {
             RoundedRectangle(cornerRadius: 24, style: .continuous)
                 .stroke(.white.opacity(0.08), lineWidth: 1)
         }
+        .onChange(of: isTitleFocused) { _, isFocused in
+            if !isFocused && isRenamingTitle {
+                commitColumnRename()
+            }
+        }
     }
 
     private func addDraftTask() {
@@ -323,6 +366,17 @@ private struct TaskLaneCard: View {
         guard !trimmedTitle.isEmpty else { return }
         onAddTask(trimmedTitle)
         draftTitle = ""
+    }
+
+    private func commitColumnRename() {
+        let trimmedTitle = draftColumnTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmedTitle.isEmpty {
+            onRenameColumn(trimmedTitle)
+        } else {
+            draftColumnTitle = column.title
+        }
+        isRenamingTitle = false
+        isTitleFocused = false
     }
 }
 
@@ -336,20 +390,16 @@ private struct TaskRow: View {
         HStack(alignment: .top, spacing: 12) {
             Button(action: onToggle) {
                 Image(systemName: task.isDone ? "checkmark.square.fill" : "square")
-                    .font(.system(size: 20, weight: .semibold))
+                    .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(task.isDone ? tint : .white.opacity(0.7))
             }
             .buttonStyle(.plain)
 
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(task.title)
-                    .font(.system(size: 15, weight: .semibold, design: .rounded))
+                    .font(.system(size: 13, weight: .semibold, design: .rounded))
                     .foregroundStyle(.white)
                     .strikethrough(task.isDone, color: .white.opacity(0.5))
-
-                Text(task.note)
-                    .font(.system(size: 12, weight: .medium, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.56))
                     .lineLimit(2)
             }
 
@@ -364,7 +414,8 @@ private struct TaskRow: View {
             }
             .buttonStyle(.plain)
         }
-        .padding(14)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(task.isDone ? tint.opacity(0.12) : .black.opacity(0.2), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay {

@@ -53,13 +53,31 @@ final class TaskBoardStore: ObservableObject {
         return true
     }
 
+    @discardableResult
+    func renameColumn(columnID: TaskColumn.ID, title: String) -> Bool {
+        let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedTitle.isEmpty else { return false }
+        guard let columnIndex = columns.firstIndex(where: { $0.id == columnID }) else { return false }
+        guard columns[columnIndex].title != trimmedTitle else { return true }
+
+        columns[columnIndex].title = trimmedTitle
+        persist()
+        return true
+    }
+
     func toggleTask(columnID: TaskColumn.ID, taskID: TaskItem.ID) {
         guard let indices = taskIndices(columnID: columnID, taskID: taskID) else { return }
 
-        columns[indices.column].tasks[indices.task].isDone.toggle()
-        columns[indices.column].tasks[indices.task].note = columns[indices.column].tasks[indices.task].isDone
-            ? "已完成"
-            : "进行中"
+        var task = columns[indices.column].tasks.remove(at: indices.task)
+        task.isDone.toggle()
+        task.note = task.isDone ? "已完成" : "进行中"
+
+        if task.isDone {
+            columns[indices.column].tasks.insert(task, at: 0)
+        } else {
+            columns[indices.column].tasks.append(task)
+        }
+
         persist()
     }
 
@@ -152,7 +170,7 @@ final class TaskBoardStore: ObservableObject {
 
 struct TaskColumn: Identifiable, Codable {
     let id: UUID
-    let title: String
+    var title: String
     let subtitle: String
     var tasks: [TaskItem]
 
