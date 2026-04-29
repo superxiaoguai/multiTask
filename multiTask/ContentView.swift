@@ -5,6 +5,7 @@
 //  Created by wangyong on 2026/4/23.
 //
 
+import AppKit
 import SwiftUI
 
 struct ContentView: View {
@@ -12,6 +13,7 @@ struct ContentView: View {
     @EnvironmentObject private var store: TaskBoardStore
     @State private var isAddingColumn = false
     @State private var newColumnTitle = ""
+    @FocusState private var isColumnTitleFocused: Bool
 
     var body: some View {
         ZStack(alignment: .topTrailing) {
@@ -96,54 +98,75 @@ struct ContentView: View {
             }
 
             addColumnButton
+            quitButton
         }
     }
 
     private var addColumnPopover: some View {
-        VStack(alignment: .trailing, spacing: 8) {
-            TextField("列标题", text: $newColumnTitle)
-                .textFieldStyle(.plain)
-                .font(.system(size: 12, weight: .medium, design: .rounded))
-                .foregroundStyle(.white)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 9)
-                .background(.black.opacity(0.2), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .stroke(.white.opacity(0.1), lineWidth: 1)
+        VStack(alignment: .leading, spacing: 10) {
+            ZStack(alignment: .leading) {
+                if newColumnTitle.isEmpty {
+                    Text("列标题")
+                        .font(.system(size: 12, weight: .medium, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.42))
+                        .padding(.horizontal, 10)
+                        .allowsHitTesting(false)
                 }
-                .onSubmit(confirmAddColumn)
-                .frame(width: 136)
 
-            HStack(spacing: 6) {
-                Button("添加") {
+                TextField("", text: $newColumnTitle)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 9)
+                    .background(.black.opacity(0.24), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .stroke(isColumnTitleFocused ? Color(red: 0.36, green: 0.66, blue: 1.0).opacity(0.72) : .white.opacity(0.1), lineWidth: 1)
+                    }
+                    .focused($isColumnTitleFocused)
+                    .onSubmit(confirmAddColumn)
+            }
+            .frame(width: 136)
+
+            HStack(spacing: 8) {
+                Button {
                     confirmAddColumn()
+                } label: {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 11, weight: .black))
+                        .foregroundStyle(.white)
+                        .frame(width: 64, height: 28)
+                        .background(Color(red: 0.36, green: 0.66, blue: 1.0).opacity(0.82), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 }
                 .buttonStyle(.plain)
-                .font(.system(size: 11, weight: .bold, design: .rounded))
-                .foregroundStyle(.white)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 9)
-                .background(Color(red: 0.36, green: 0.66, blue: 1.0).opacity(0.82), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .help("添加列")
 
-                Button("取消") {
+                Button {
                     cancelAddColumn()
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 11, weight: .black))
+                        .foregroundStyle(.white.opacity(0.78))
+                        .frame(width: 64, height: 28)
+                        .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 }
                 .buttonStyle(.plain)
-                .font(.system(size: 11, weight: .bold, design: .rounded))
-                .foregroundStyle(.white.opacity(0.76))
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 9)
-                .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .help("取消")
             }
         }
         .padding(10)
+        .frame(width: 156)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .background(.black.opacity(0.22), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 18, style: .continuous)
                 .stroke(.white.opacity(0.08), lineWidth: 1)
         }
         .shadow(color: .black.opacity(0.2), radius: 14, y: 8)
+        .onAppear {
+            isColumnTitleFocused = true
+        }
     }
 
     private var addColumnButton: some View {
@@ -173,6 +196,24 @@ struct ContentView: View {
         .opacity((store.canAddColumn || isAddingColumn) ? 1 : 0.55)
     }
 
+    private var quitButton: some View {
+        Button {
+            NSApplication.shared.terminate(nil)
+        } label: {
+            Image(systemName: "power")
+                .font(.system(size: 13, weight: .black))
+                .foregroundStyle(.white.opacity(0.82))
+                .frame(width: 40, height: 40)
+                .background(Color(red: 0.86, green: 0.27, blue: 0.31).opacity(0.2), in: Circle())
+                .overlay {
+                    Circle()
+                        .stroke(Color(red: 0.86, green: 0.27, blue: 0.31).opacity(0.34), lineWidth: 1)
+                }
+        }
+        .buttonStyle(.plain)
+        .help("退出 multiTask")
+    }
+
     private func laneTint(for id: UUID) -> Color {
         let palette: [Color] = [
             Color(red: 0.97, green: 0.65, blue: 0.36),
@@ -194,12 +235,14 @@ struct ContentView: View {
         if store.addColumn(title: newColumnTitle) {
             newColumnTitle = ""
             isAddingColumn = false
+            isColumnTitleFocused = false
         }
     }
 
     private func cancelAddColumn() {
         newColumnTitle = ""
         isAddingColumn = false
+        isColumnTitleFocused = false
     }
 }
 
