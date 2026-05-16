@@ -67,6 +67,7 @@ final class TopDropController: ObservableObject {
         window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
         window.styleMask = [.borderless, .fullSizeContentView]
         window.ignoresMouseEvents = false
+        window.acceptsMouseMovedEvents = true
     }
 
     private func startMonitoringIfNeeded() {

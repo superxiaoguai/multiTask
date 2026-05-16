@@ -429,6 +429,8 @@ private struct TaskRow: View {
     let onToggle: () -> Void
     let onDelete: () -> Void
 
+    @State private var isHovering = false
+
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             Button(action: onToggle) {
@@ -448,6 +450,8 @@ private struct TaskRow: View {
 
             Spacer(minLength: 0)
 
+            timestampLabel
+
             Button(action: onDelete) {
                 Image(systemName: "xmark")
                     .font(.system(size: 11, weight: .bold))
@@ -465,6 +469,106 @@ private struct TaskRow: View {
             RoundedRectangle(cornerRadius: 18, style: .continuous)
                 .stroke(task.isDone ? tint.opacity(0.3) : .white.opacity(0.06), lineWidth: 1)
         }
+        .onHover { hovering in
+            isHovering = hovering
+        }
+        .animation(.easeInOut(duration: 0.18), value: isHovering)
+    }
+
+    private var timestampLabel: some View {
+        Group {
+            if isHovering {
+                VStack(alignment: .trailing, spacing: 1) {
+                    HStack(spacing: 4) {
+                        Text("创")
+                            .font(.system(size: 9, weight: .bold, design: .rounded))
+                            .foregroundStyle(.white.opacity(0.45))
+                        Text(TaskRow.fullFormatter.string(from: task.createdAt))
+                            .font(.system(size: 10, weight: .semibold, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundStyle(.white.opacity(0.78))
+                    }
+                    if task.isDone {
+                        HStack(spacing: 4) {
+                            Text("完")
+                                .font(.system(size: 9, weight: .bold, design: .rounded))
+                                .foregroundStyle(tint.opacity(0.7))
+                            Text(task.completedAt.map(TaskRow.fullFormatter.string(from:)) ?? "—")
+                                .font(.system(size: 10, weight: .semibold, design: .rounded))
+                                .monospacedDigit()
+                                .foregroundStyle(tint.opacity(0.95))
+                        }
+                    }
+                }
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+            } else {
+                HStack(spacing: 3) {
+                    if task.isDone {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 9, weight: .black))
+                    }
+                    Text(TaskRow.shortRelative(from: task.isDone ? (task.completedAt ?? task.createdAt) : task.createdAt))
+                        .font(.system(size: 10, weight: .semibold, design: .rounded))
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                }
+                .foregroundStyle(task.isDone ? tint.opacity(0.9) : .white.opacity(0.45))
+            }
+        }
+        .padding(.top, 2)
+    }
+
+    private var displayedTimestamp: String {
+        if isHovering {
+            let createdText = TaskRow.fullFormatter.string(from: task.createdAt)
+            if let completedAt = task.completedAt, task.isDone {
+                return "\(createdText) → \(TaskRow.fullFormatter.string(from: completedAt))"
+            }
+            return createdText
+        }
+
+        let referenceDate = task.isDone ? (task.completedAt ?? task.createdAt) : task.createdAt
+        return TaskRow.shortRelative(from: referenceDate)
+    }
+
+    private static let fullFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "MM/dd HH:mm"
+        return formatter
+    }()
+
+    private static let shortDayFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "MM/dd"
+        return formatter
+    }()
+
+    private static func shortRelative(from date: Date) -> String {
+        let now = Date()
+        let interval = now.timeIntervalSince(date)
+        let absInterval = abs(interval)
+
+        if absInterval < 60 {
+            return "刚刚"
+        }
+        if absInterval < 3600 {
+            return "\(Int(absInterval / 60))m"
+        }
+        if absInterval < 86_400 {
+            return "\(Int(absInterval / 3600))h"
+        }
+
+        let calendar = Calendar.current
+        if let days = calendar.dateComponents([.day], from: date, to: now).day {
+            if days == 1 { return "昨天" }
+            if days < 7 { return "\(days)d" }
+        }
+
+        return shortDayFormatter.string(from: date)
     }
 }
 

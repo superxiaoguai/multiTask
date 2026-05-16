@@ -31,7 +31,7 @@ final class TaskBoardStore: ObservableObject {
         guard let columnIndex = columns.firstIndex(where: { $0.id == columnID }) else { return }
 
         columns[columnIndex].tasks.append(
-            TaskItem(title: trimmedTitle, note: "刚刚添加", isDone: false)
+            TaskItem(title: trimmedTitle, isDone: false)
         )
         persist()
     }
@@ -70,7 +70,7 @@ final class TaskBoardStore: ObservableObject {
 
         var task = columns[indices.column].tasks.remove(at: indices.task)
         task.isDone.toggle()
-        task.note = task.isDone ? "已完成" : "进行中"
+        task.completedAt = task.isDone ? Date() : nil
 
         if task.isDone {
             columns[indices.column].tasks.insert(task, at: 0)
@@ -186,26 +186,26 @@ struct TaskColumn: Identifiable, Codable {
             title: "A 视图",
             subtitle: "深度工作区",
             tasks: [
-                TaskItem(title: "多窗口结构梳理", note: "先把顶部热区和悬浮面板拆开。", isDone: true),
-                TaskItem(title: "任务优先级标记", note: "把真正要做的事放到第一列顶部。", isDone: false),
-                TaskItem(title: "底部快捷输入", note: "保证新增任务的路径足够短。", isDone: false)
+                TaskItem(title: "多窗口结构梳理", isDone: true),
+                TaskItem(title: "任务优先级标记", isDone: false),
+                TaskItem(title: "底部快捷输入", isDone: false)
             ]
         ),
         TaskColumn(
             title: "B 视图",
             subtitle: "流转任务区",
             tasks: [
-                TaskItem(title: "接口联调清单", note: "把等待中和处理中任务分开放。", isDone: false),
-                TaskItem(title: "设计验收回看", note: "核对 hover / done / delete 三种状态。", isDone: true),
-                TaskItem(title: "收口事项", note: "留一列做中转，减少来回切换。", isDone: false)
+                TaskItem(title: "接口联调清单", isDone: false),
+                TaskItem(title: "设计验收回看", isDone: true),
+                TaskItem(title: "收口事项", isDone: false)
             ]
         ),
         TaskColumn(
             title: "C 视图",
             subtitle: "轻量提醒区",
             tasks: [
-                TaskItem(title: "明日准备", note: "自动汇总今天未完成的任务。", isDone: false),
-                TaskItem(title: "固定例行项", note: "重复任务放这里，不打断主流程。", isDone: false)
+                TaskItem(title: "明日准备", isDone: false),
+                TaskItem(title: "固定例行项", isDone: false)
             ]
         )
     ]
@@ -214,13 +214,38 @@ struct TaskColumn: Identifiable, Codable {
 struct TaskItem: Identifiable, Codable {
     let id: UUID
     let title: String
-    var note: String
     var isDone: Bool
+    var createdAt: Date
+    var completedAt: Date?
 
-    init(id: UUID = UUID(), title: String, note: String, isDone: Bool) {
+    init(
+        id: UUID = UUID(),
+        title: String,
+        isDone: Bool,
+        createdAt: Date = Date(),
+        completedAt: Date? = nil
+    ) {
         self.id = id
         self.title = title
-        self.note = note
         self.isDone = isDone
+        self.createdAt = createdAt
+        self.completedAt = (isDone && completedAt == nil) ? createdAt : completedAt
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case title
+        case isDone
+        case createdAt
+        case completedAt
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        title = try container.decode(String.self, forKey: .title)
+        isDone = try container.decode(Bool.self, forKey: .isDone)
+        createdAt = try container.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date()
+        completedAt = try container.decodeIfPresent(Date.self, forKey: .completedAt)
     }
 }
